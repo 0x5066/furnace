@@ -1357,6 +1357,7 @@ set(WINAMP_PLUGIN_SOURCES
   ${AUDIO_SOURCES}
   src/in_furnace.cpp
   src/in_furnace_config.cpp
+  src/setinfo_dc.cpp
 )
 
 if (USE_BACKWARD)

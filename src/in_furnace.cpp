@@ -1,4 +1,4 @@
-/**
+/*
  * Furnace Tracker - Winamp Input Plugin
  * Copyright (C) 2021-2026 tildearrow and contributors
  *
@@ -7,7 +7,10 @@
  * Drop into Furnace's src/ tree beside in2.h.
  * Build as a Windows DLL; place in <WinampDir>/Plugins/.
  * Supported file extension: .fur
- */
+ *
+ * compile with i686-w64-mingw32-cmake .. -DBUILD_WINAMP_PLUGIN=ON -DBUILD_GUI=OFF -DWITH_LOCALE=OFF -DUSE_RTMIDI=OFF -DUSE_SDL2=OFF -DUSE_MOMO=OFF -DWITH_PORTAUDIO=OFF -DWITH_JSON=OFF -DUSE_FREETYPE=OFF -DWITH_JACK=OFF -DWITH_ASIO=OFF -DWITH_OGG=OFF -DWITH_MPEG=OFF
+ * DONT lose it again
+*/
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -26,6 +29,7 @@
 #include <zlib.h>
 
 #include "resource.h"
+#include "setinfo_dc.h"
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -381,7 +385,7 @@ static unsigned __stdcall playThreadProc(void*) {
   while (!gStopFlag) {
 
     gEngine.getPlayPosTick(order, row, tick, speed);
-    plugin.SetInfo(g_channelCountAsKbps ? gEngine.song.chans : row, g_channelCountAsKbps ? FURNACE_SAMPLERATE / 1000 : order, g_channelCountAsKbps ? FURNACE_CHANNELS() : 0, !skipped);
+    //plugin.SetInfo(g_channelCountAsKbps ? gEngine.song.chans : row, g_channelCountAsKbps ? FURNACE_SAMPLERATE / 1000 : order, g_channelCountAsKbps ? FURNACE_CHANNELS() : 0, !skipped);
     // --- seek ---
     int seekTo = gSeekTo;
     if (seekTo >= 0) {
@@ -405,6 +409,10 @@ static unsigned __stdcall playThreadProc(void*) {
 
     // --- throttle ---
     if (plugin.outMod->CanWrite() < chunkBytes) { Sleep(10); continue; }
+
+    SIFrame frame;
+    if (si_get(plugin.outMod->GetOutputTime(), frame))
+      plugin.SetInfo(frame.kbps, frame.srate, frame.chans, frame.synced);
 
     // --- loop / stop detection (pre-render) --------------------------------
     // Check for stop effects on the current row before we render.
@@ -479,6 +487,9 @@ static unsigned __stdcall playThreadProc(void*) {
       }
     }
 
+    int ts = plugin.outMod->GetWrittenTime();
+    si_push(g_channelCountAsKbps ? gEngine.song.chans : row, g_channelCountAsKbps ? FURNACE_SAMPLERATE / 1000 : order, g_channelCountAsKbps ? FURNACE_CHANNELS() : 0, !skipped, ts);
+
     // DSP chain
     int writeSamples = RENDER_CHUNK_SAMPLES;
     if (plugin.dsp_isactive()) {
@@ -487,7 +498,6 @@ static unsigned __stdcall playThreadProc(void*) {
         FURNACE_BITDEPTH, FURNACE_CHANNELS(), FURNACE_SAMPLERATE);
     }
 
-    int ts = plugin.outMod->GetWrittenTime();
     plugin.SAAddPCMData (pcmBuf, FURNACE_CHANNELS(), FURNACE_BITDEPTH, ts);
     plugin.VSAAddPCMData(pcmBuf, FURNACE_CHANNELS(), FURNACE_BITDEPTH, ts);
     plugin.outMod->Write((char*)pcmBuf,
@@ -1370,7 +1380,6 @@ static int FURNACE_Play(const in_char* fn) {
   plugin.SAVSAInit(maxLatencyMs, FURNACE_SAMPLERATE);
   plugin.VSASetInfo(FURNACE_SAMPLERATE, FURNACE_CHANNELS());
 
-  //plugin.SetInfo(gEngine.song.chans, FURNACE_SAMPLERATE / 1000, FURNACE_CHANNELS, 1);
   // Select the target subsong BEFORE calcSongTimestamps so timestamps are
   // computed for the correct subsong. calcSongTimestamps only runs for
   // curSubSong at call time — it does not iterate all subsongs.
@@ -1396,6 +1405,7 @@ static int FURNACE_Play(const in_char* fn) {
   gEngine.play();
 
   unsigned tid = 0;
+  si_init();
   gPlayThread = (HANDLE)_beginthreadex(NULL, 0, playThreadProc, NULL, 0, &tid);
   if (!gPlayThread) return 1;
   SetThreadPriority(gPlayThread, THREAD_PRIORITY_ABOVE_NORMAL);
@@ -1414,6 +1424,7 @@ static void FURNACE_Stop() {
   CloseHandle(h);
   gPlayThread = NULL;
   gStopFlag   = 0;
+  si_deinit();
 }
 
 static int  FURNACE_GetLength()     { return songLengthMs(); }

@@ -18,6 +18,7 @@
  */
 
 #include "../fileutils.h"
+#include <cerrno>
 
 size_t TAFile::read(void* ptr, size_t count) {
   throw ENXIO;

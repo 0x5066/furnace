@@ -18,6 +18,8 @@
  */
 
 #include "../fileutils.h"
+#include <cerrno>
+#include <cstring>
 
 // the only implementation for now
 class TAFilePOSIX: public TAFile {
