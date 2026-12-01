@@ -36,8 +36,9 @@ enum FurnaceGUIChanTypes {
   CHANNEL_TYPE_SLOPE,
   CHANNEL_TYPE_WAVE,
   CHANNEL_TYPE_PSG,
+  CHANNEL_TYPE_TIMER,
   CHANNEL_TYPE_OTHER,
-
+  
   CHANNEL_TYPE_MAX
 };
 
@@ -92,7 +93,9 @@ extern const FurnaceGUIActionDef guiActions[];
 extern const FurnaceGUIColorDef guiColors[];
 extern const int altValues[24];
 extern const int vgmVersions[7];
+extern const int midiQuantizeValues[12];
 extern const FurnaceGUIColors fxColors[256];
 extern const char* fxColorsNames[10];
 extern const char* chanNames[];
 extern unsigned char chanNamesHierarchy[];
+extern const char* triggerStates[3];
